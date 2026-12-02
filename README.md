@@ -73,7 +73,9 @@ Val Vert est une **simulation narrative en monde ouvert** à Seynod : on y vit u
 
 | Domaine | État |
 |---|---|
-| Monde 2010 : terrain IGN, routes, bâtiments et chemins OSM, bois | **Fonctionne** |
+| Monde 2010 : terrain IGN, routes, bâtiments et chemins OSM, bois | **Fonctionne** (audité contre BD TOPO / RGE ALTI : [`Docs/annecy/real-data-audit.md`](Docs/annecy/real-data-audit.md)) |
+| Toute la commune d'Annecy autour du cœur (IGN + OSM, tuiles streamées, 3 LOD, horizon des montagnes) | **Fonctionne** (données régénérées, non versionnées : [`Docs/annecy/commune-layer.md`](Docs/annecy/commune-layer.md)) |
+| Performance : télémétrie p95, paliers de qualité automatiques, HUD développeur, banc de mesure | **Fonctionne** ([`Docs/annecy/benchmark.md`](Docs/annecy/benchmark.md)) |
 | Environnement dynamique : horloge solaire, lune, saisons, météo synthétique, lampadaires | **Fonctionne** |
 | Végétation : herbe et fleurs du pack 138810 (762 chunks), arbres, neige sur les branches | **Fonctionne** |
 | Noyau applicatif : `PersistentRoot`, `SceneLoader`, `SceneCatalog`, `WorldSession`, `IdRegistry`, bus et registre uniques | **Fonctionne, branché, prouvé** |
@@ -85,7 +87,7 @@ Val Vert est une **simulation narrative en monde ouvert** à Seynod : on y vit u
 | Joueur réel, caméras, interactions, téléphone, dialogues, relations, mémoire, habitants, intérieurs | **À construire** |
 | Véhicules et parking Aldi | **Gelés** : aucune modification |
 
-Mesures actuelles : EditMode **17/17**, Play Mode **45/45**, 0 erreur de compilation, 0 avertissement « Tree prefab missing », `AUDIT_OK` sur un clone vierge.
+Mesures actuelles : EditMode **31/31**, Play Mode **46/46**, 0 erreur de compilation, 0 avertissement « Tree prefab missing », `AUDIT_OK` sur un clone vierge.
 
 ## 3. Commandes
 
@@ -107,6 +109,8 @@ Mesures actuelles : EditMode **17/17**, Play Mode **45/45**, 0 erreur de compila
 | Courir | `Maj` gauche (8 m/s, marche 4 m/s) |
 | Sauter | `Espace` |
 | Forcer la météo (debug) | `F6` : Auto → Clair → Couvert → Bruine → Pluie → Brouillard → Neige |
+| HUD développeur (FPS, p95, tuiles, mémoire) | `F3` |
+| Qualité (debug) | `F4` : Auto → palier 0 … 4 (manuel) → Auto |
 
 Les cartes d'actions du jeu (`Assets/Settings/Input/ValVertControls.inputactions`) définissent déjà quatre contextes : **Gameplay** (Move, Look, Interact, Pause), **UI** (Navigate, Submit, Cancel), **Developer** (ToggleDeveloper, Move), **CutScene** (Skip). Le menu utilise la carte UI ; le joueur réel adoptera Gameplay à sa construction.
 
@@ -211,6 +215,8 @@ Détail : [`Docs/architecture-runtime.md`](Docs/architecture-runtime.md).
 - **`ProjectValidator`** : point d'entrée de la validation au chargement.
 - **`ValVertRuntimeBootstrap`** : un seul primaire à la fois ; retransmet horloge, saisons et météo sur le bus ; crée le streaming depuis `Assets/Settings/World/ValVertWorldConfig.asset`.
 - **`ValVertWorldStreaming`** : activation de régions par distance, avec hystérésis, sans jamais désactiver sous le joueur. La scène réelle compte 768 régions (762 chunks d'herbe, 4 enfants est, 2 terrains).
+- **`ValVertAnnecyWorld`** : couche « commune d'Annecy » autour du cœur : 439 tuiles de 500 m (LOD0 ≤ 650 m, LOD1 ≤ 1,8 km, LOD2 ≤ 16 km avec un parallélépipède par bâtiment), lecture et décodage sur des threads, construction limitée à 4 ms par image, arbres instanciés, plaques de rue proches, collisions cuites hors du thread principal, saisons et neige depuis le bus, horizon RGE ALTI à 15 km. Créée par le bootstrap seulement si les données cuites existent (sinon le jeu tourne avec le cœur seul).
+- **`ValVertPerfMonitor`** : temps d'image sur 300 images (moyenne, p95), paliers de qualité automatiques (résolution d'abord, puis distances), HUD `F3`. Portage C# de `frameTelemetry` et `qualityController` de valvert3.
 
 Règles de vie : on s'abonne dans `OnEnable` et on se désabonne dans `OnDisable` ; une **commande** demande, un **événement** annonce ; l'interface n'écrit jamais l'état de relation directement ; tout événement durable a une clé d'idempotence.
 
@@ -239,6 +245,10 @@ Le monde est une reconstitution **vérifiée pour 2010** (l'époque est une donn
 **Chaîne de génération** : OSM / IGN → `Tools/generators/*.py` (maillages, textures, rues, façades, panneaux, enseignes) → `Assets/Editor/Generators/*` → `Assets/World/**`, `Assets/Generated/**` et la scène. Les coordonnées sont converties de Lambert-93 / WGS84 en mètres locaux par les générateurs.
 
 **Fidélité et limites** : le monde est comparé à des photos du site (entrée du Val Vert, escalier, rampe du n° 9 au n° 13, parc arrière, parking) par les outils de `Assets/Editor/Validation/`. Les zones validées sont **gelées** : toute correction passe d'abord par une revue. Les véhicules et le parking Aldi sont gelés.
+
+**Audit sur données réelles** (lecture seule, reproductible) : `ValVertWorldAudit.Export` + `Tools/annecy/audit_core.py`. Résultats : relief RMS 0,97 m contre RGE ALTI, datum Unity Y = NGF − 450,49 m, orientation confirmée, bâtiments IoU 0,81 contre BD TOPO avec le décalage mesuré de 1 m vers le nord, routes à 93,4 % à moins de 2 m. Point principal : une cinquantaine de bâtiments du cœur sont postérieurs à 2015 (orthophotos 2006-2010) ; documenté, non corrigé sans revue. Détail : [`Docs/annecy/real-data-audit.md`](Docs/annecy/real-data-audit.md).
+
+**Commune entière** : autour du cœur validé (inchangé), toute la commune d'Annecy (INSEE 74010, 69,76 km²) est reconstruite par `Tools/annecy` à partir de la BD TOPO V3, du RGE ALTI et d'OpenStreetMap (données **actuelles**, pas 2010 ; dit dans le manifeste), dans le même repère Lambert-93 que l'audit. Rien n'est versionné : `restore_world.py --annecy` ou `fetch_annecy.py` + `bake_annecy.py` régénèrent ~365 Mo dans `Assets/StreamingAssets/Annecy/` (gitignoré). Logique d'extraction reprise de [Ishaq74/valvert3](https://github.com/Ishaq74/valvert3). Détail : [`Docs/annecy/commune-layer.md`](Docs/annecy/commune-layer.md).
 
 `ValVertSetup.Build` (genèse historique du monde, destructive) est **verrouillé** derrière `VV_ALLOW_GENESIS=1` et réservé à un clone jetable : un rejeu complet a été mesuré (267 fichiers, scène +102 823 lignes) mais n'est pas la voie de restauration supportée. La voie supportée est `restore_world.py` ([§14](#14-cloner-et-restaurer-le-monde-complet)).
 
@@ -277,6 +287,9 @@ python3 Tools/rebuild/restore_world.py \
     --grass-pack "<…/Grass Flowers Pack Free.unitypackage>" \
     --unity <chemin de l'éditeur Unity 6000.3.27f2>
 python3 Tools/architecture/clean_clone_audit.py --tree .      # doit afficher AUDIT_OK
+# facultatif : la commune d'Annecy autour du cœur (réseau la première fois, ~10 min, ~365 Mo gitignorés)
+python3 -m pip install -r Tools/annecy/requirements.txt
+python3 Tools/rebuild/restore_world.py --unity <éditeur> --annecy
 ```
 
 - **Git LFS est indispensable** : les gros maillages de la ville (`m_Bld_*`, `m_OuterRing`, `demfix_*`) et les terrains sont suivis en LFS.
@@ -297,9 +310,9 @@ python3 Tools/rebuild/tests/test_rebuild.py
 
 | Niveau | Où | Contenu | Résultat |
 |---|---|---|---|
-| EditMode | `Assets/Tests/EditMode/` (`ValVert.Tests.EditMode`) | bus (ordre, collant, désinscription), `DurableEventDeriver`, session, registre d'ID, catalogue de scènes, `SaveService`, `GameSettings` | **17/17** |
-| Play Mode | `Assets/Tests/PlayMode/` (`ValVert.Tests.PlayMode`) | bus, services, bootstrap, streaming, configuration, saison des champs, isolation du ciel, scène complète, intégration de `PersistentRoot`, menu, chaîne de démarrage | **45/45** |
-| Python | `Tools/*/tests/` | clone propre, références de GUID, fondations runtime, reconstruction, végétation | verts |
+| EditMode | `Assets/Tests/EditMode/` (`ValVert.Tests.EditMode`) | bus (ordre, collant, désinscription), `DurableEventDeriver`, session, registre d'ID, catalogue de scènes, `SaveService`, `GameSettings`, format des tuiles Annecy, LOD, configuration, chargement d'un jeu de tuiles synthétique, télémétrie et contrôleur de qualité | **31/31** |
+| Play Mode | `Assets/Tests/PlayMode/` (`ValVert.Tests.PlayMode`) | bus, services, bootstrap, streaming, configuration, saison des champs, isolation du ciel, scène complète, intégration de `PersistentRoot`, menu, chaîne de démarrage, streaming asynchrone des tuiles Annecy | **46/46** |
+| Python | `Tools/*/tests/` | clone propre, références de GUID, fondations runtime, reconstruction, végétation, projection Lambert-93 et repère, cuisson Annecy | verts |
 
 ```bash
 Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults edit.xml
@@ -325,6 +338,10 @@ python3 Tools/architecture/clean_clone_audit.py --tree .
 | `ValVertPOV.Run` | rendus point de vue saisons / météo |
 | `ValVertReview`, `ValVertPhotoCompare`, `ValVertSiteCompare`, `ValVertRampCompare` | revues et comparaisons aux photos du site |
 | `ValVertMigrationCheck`, `ValVertFoliageEvidence` | preuves de migration et de feuillage |
+| `ValVertWorldAudit.Export` | export en lecture seule du monde (relief, bâtiments, routes) pour l'audit sur données réelles |
+| `ValVertAnnecyAssets.Create` | matériaux et textures procédurales de la couche commune (idempotent) |
+| `ValVertShowcase.Run` | captures du Val Vert : lieux, saisons, heures (`VV_SHOTS_OUT`, besoin d'un périphérique graphique) |
+| `ValVertBenchmark.Run` | banc de mesure : parcours fixe, cœur seul / avec la commune → `benchmark.json` |
 | `ValVertPlayer.BuildLinux` | jeu Linux autonome ; test fumée : `./ValVert2010.x86_64 -vvsmoke -vvout <dossier>` (parcours scripté, FPS, captures, puis quitte) |
 
 **Outils Python** (hors Unity)
@@ -335,6 +352,7 @@ python3 Tools/architecture/clean_clone_audit.py --tree .
 | `Tools/rebuild/` | `rebuild.py`, `restore_world.py`, `sanitize_vendor.py`, manifestes et empreintes attendues |
 | `Tools/vegetation/` | `preflight.py` (contrôle du pack d'herbe) |
 | `Tools/generators/` | générateurs OSM / IGN : bâtiments, rues, façades, panneaux, enseignes, textures, bois |
+| `Tools/annecy/` | `audit_core.py`, `ortho_check.py` (audit), `fetch_annecy.py`, `bake_annecy.py` (commune), `annecy_common.py` (Lambert-93, Géoplateforme, Overpass), tests |
 
 `.vscode/` recommande l'extension Visual Studio Tools for Unity.
 
@@ -418,6 +436,11 @@ Décisions ouvertes (époque du jeu, caméras, ECS, localisation, plateforme, sa
 | #42 | Unification des noms : assemblies, espaces de noms et entrées en `ValVert.*` |
 | #43 | Ciel : l'Edit Mode n'écrit plus dans `sky.mat` |
 | #44 | Documentation unifiée (README, ARCHITECTURE, `Docs/design/`) |
+| #45 | Manuel de conception intégré en partie II |
+| #46 | Audit du cœur sur données réelles (BD TOPO, RGE ALTI, orthophotos) et repère Lambert-93 mesuré |
+| #47 | Commune entière d'Annecy : chaîne IGN/OSM gratuite, tuiles streamées, 3 LOD et imposteurs, horizon |
+| #48 | Performance : télémétrie p95, paliers de qualité (portage valvert3), HUD, banc de mesure |
+| #49 | README et ARCHITECTURE à jour |
 
 ## 22. Index des documents
 
@@ -431,6 +454,9 @@ Décisions ouvertes (époque du jeu, caméras, ECS, localisation, plateforme, sa
 | [`Docs/architecture-vegetation-grass.md`](Docs/architecture-vegetation-grass.md) | herbe et fleurs |
 | [`Docs/clean-clone.md`](Docs/clean-clone.md), [`Docs/generated-rebuild.md`](Docs/generated-rebuild.md) | clone propre, données générées |
 | [`Docs/migration-props-entrance.md`](Docs/migration-props-entrance.md), [`Docs/props-inventory.md`](Docs/props-inventory.md) | props |
+| [`Docs/annecy/real-data-audit.md`](Docs/annecy/real-data-audit.md) | audit du cœur sur données réelles, chiffres |
+| [`Docs/annecy/commune-layer.md`](Docs/annecy/commune-layer.md) | couche commune d'Annecy : sources, cuisson, runtime, limites |
+| [`Docs/annecy/benchmark.md`](Docs/annecy/benchmark.md) | performance : paliers, HUD, protocole et mesures |
 | [Partie II de ce README](#partie-ii-conception-complète-de-la-couche-jeu) | conception complète de la couche jeu (tomes 0 à XV, annexes, conclusion) |
 | [`Docs/design/correspondance.md`](Docs/design/correspondance.md) | statut réel de chaque section de la conception |
 | [`CREDITS_ASSETS.txt`](CREDITS_ASSETS.txt) | crédits détaillés des assets |
@@ -1867,7 +1893,8 @@ Le premier objectif concret est une tranche verticale : Karim dans une petite po
 ## Crédits et licences
 
 - **OpenStreetMap** : © les contributeurs d'OpenStreetMap, ODbL 1.0 — https://www.openstreetmap.org/copyright
-- **IGN** : RGE ALTI, MNS/MNH, BD ORTHO (2006-2010), Licence Ouverte / Etalab 2.0.
+- **IGN** : RGE ALTI, MNS/MNH, BD ORTHO (2006-2010, 2011-2015), BD TOPO V3 (Géoplateforme), Licence Ouverte / Etalab 2.0.
+- **valvert3** : logique d'extraction des données de la commune et contrôleur de qualité / télémétrie (portés en Python et C#), © **Ishaq74** — https://github.com/Ishaq74/valvert3
 - **Poly Haven** : textures et modèles, CC0 1.0 — https://polyhaven.com/license
 - **Asset Store** (locaux, EULA standard, jamais redistribués) : *Ultimate Nature – Starter* (Innerverse Interactive), *European Forests – Realistic Trees* (MysticForge), *Grass Flowers Pack Free* 138810 (Objective Environment).
 - **Conception et noyau applicatif d'origine** : © **Ishaq74** — https://github.com/Ishaq74/ValVertII (contenu repris intégralement en partie II, adapté au projet unifié ; crédité en `Co-authored-by` dans l'historique).

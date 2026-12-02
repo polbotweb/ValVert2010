@@ -55,7 +55,9 @@
 | Chaîne de démarrage | **fonctionne, prouvée** | `00_Bootstrap` → `01_MainMenu` → `02_SeynodRoot` + `ValVert.unity` en additif (`SECTOR_VALVERT_CORE`) ; `BootChainTests` |
 | Herbe et fleurs | **pack authentique 138810** (762 chunks d'herbe, fleurs `grassFlower01..10` + teinte saisonnière) | `Editor/Generators/Vegetation/`, `Settings/World/Vegetation/grass_field_config.json`, import gitignoré sous `Assets/ThirdParty/` |
 | Reconstruction / restauration | **fonctionne** (clone vierge restauré et audité) | `Tools/rebuild/` (`rebuild.py`, `restore_world.py`, `sanitize_vendor.py`, manifestes), `Tools/architecture/` (`verify_migration.py`, `verify_guid_refs.py`, `guid_pins.py`, `tree_pins.py`, `clean_clone_audit.py`), `Settings/Architecture/*.json` |
-| Tests | EditMode 17, Play Mode 45 | `Assets/Tests/{EditMode,PlayMode}/` |
+| Commune d'Annecy autour du cœur | **fonctionne** (données régénérées, gitignorées) | `Tools/annecy/` (fetch, bake, audit), `Runtime/World/Annecy/` (`ValVertAnnecyWorld`, `ValVertAnnecyTile`, `ValVertAnnecyLod`, `ValVertAnnecySettings`), `Settings/World/AnnecyLayer.asset`, `Settings/World/annecy_frame.json`, `World/Annecy/` (matériaux procéduraux) |
+| Performance | **fonctionne** | `Runtime/Perf/` (`ValVertFrameTelemetry`, `ValVertQualityController`, `ValVertPerfMonitor`), `Editor/Validation/ValVertBenchmark` |
+| Tests | EditMode 31, Play Mode 46 | `Assets/Tests/{EditMode,PlayMode}/` |
 | Joueur réel, caméras, interactions, téléphone, dialogues, relations, habitants, intérieurs | **à construire** | §9 |
 | Véhicules et parking Aldi | **gelés** | §13 |
 
@@ -327,16 +329,23 @@ Chaque ligne : le système, **son assembly et son dossier**, ce dont il dépend,
 * `restore_world.py` + `vendor_manifest.json` + `generated_guid_pins.json` + `terrain_tree_pins.json` : un clone vierge retrouve tout le monde (audit `AUDIT_OK`, 9 GUID de matériaux de voitures gelés documentés).
 * Gel visuel : ce qui a été validé (layout, preuves photo, zones gelées) ne bouge pas.
 
-### 10.2 Évolutions prévues
+### 10.2 Commune d'Annecy et repère
+
+* Repère unique : similitude Unity ⇄ Lambert-93 ajustée sur le cœur (`Settings/World/annecy_frame.json` : 2,255°, échelle 1,000334, décalage mesuré 1 m N, Y = NGF − 450,49). L'audit (`ValVertWorldAudit` + `Tools/annecy/audit_core.py`) le mesure ; tout ce qui est hors du cœur l'utilise.
+* Le cœur 2010 reste la référence : la cuisson exclut son rectangle, raccorde le relief sur 40 m et laisse gagner ses bâtiments. `ValVertAnnecyWorld` masque l'anneau ortho 2010 (`OuterRing`) tant qu'il tourne et le rétablit ensuite.
+* Données : `Assets/StreamingAssets/Annecy/` gitignoré, régénéré (`restore_world.py --annecy`) ; OSM ODbL, IGN Etalab 2.0 ; époque actuelle (manifeste `dataEpoch`).
+* Runtime : tuiles 500 m, 3 LOD avec hystérésis, lecture sur threads, construction ≤ 4 ms/image, horizon chargé une fois. Paliers de qualité (`ValVertPerfMonitor`) : résolution puis distances, jamais la géométrie. Détails : `Docs/annecy/*.md`.
+
+### 10.3 Évolutions prévues
 
 | Besoin | Réponse |
 |---|---|
 | Secteurs (nord/sud/est/ouest…) | **ne pas découper avant de mesurer** (mémoire, temps de chargement). L'activation de régions suffit tant que le monde tient en mémoire. Le découpage suit la topologie réelle (bois, escalier du n°9, parking), pas une grille. |
-| Coordonnées (manuel §41.3) | formaliser la conversion Lambert/WGS84 → mètres locaux déjà utilisée par les générateurs (origine, projection, unités) ; ne rien changer au code. |
+| Coordonnées (manuel §41.3) | **fait** pour tout ce qui est hors du cœur (`annecy_frame.json`, §10.2) ; les générateurs du cœur gardent leur repère équirectangulaire (écart ≤ 0,9 m). |
 | Génération rejouable pour tout le monde | étendre `Tools/rebuild` aux gros maillages **seulement** quand `ValVertSetup.Build` sera prouvé rejouable (aujourd'hui non : verrouillé). |
 | Données de jeu qui référencent le monde (bancs, portes, points de spawn) | ancrées par `StableId` sur les objets de la scène ; **jamais** par nom de GameObject. |
 
-### 10.3 Règle générateur ↔ jeu
+### 10.4 Règle générateur ↔ jeu
 
 Un générateur Éditeur ne **lit jamais** l'état de jeu (sauvegardes, narration) ; le jeu ne **lance jamais** de générateur. Le seul lien est la scène et les `StableId` posés par des outils Éditeur explicites.
 
@@ -346,13 +355,13 @@ Un générateur Éditeur ne **lit jamais** l'état de jeu (sauvegardes, narratio
 
 | Niveau | Où | Assembly | Contenu | Statut |
 |---|---|---|---|---|
-| EditMode (domaine pur) | `Tests/EditMode/` | `ValVert.Tests.EditMode` | 17 tests : bus (ordre, collant, désinscription), `DurableEventDeriver` (idempotence), session, registre d'ID, catalogue de scènes, `SaveService` (aller-retour, écrasement, fichier corrompu ou plus récent), `GameSettings` (persistance, bornes) | **existe, vert** |
+| EditMode (domaine pur) | `Tests/EditMode/` | `ValVert.Tests.EditMode` | 31 tests : tuiles Annecy (format, LOD, configuration, chargement synthétique), télémétrie et qualité, bus (ordre, collant, désinscription), `DurableEventDeriver` (idempotence), session, registre d'ID, catalogue de scènes, `SaveService` (aller-retour, écrasement, fichier corrompu ou plus récent), `GameSettings` (persistance, bornes) | **existe, vert** |
 | Play Mode synthétique | `Tests/PlayMode/` | `ValVert.Tests.PlayMode` | bus, services, bootstrap, streaming, config, saison des champs, isolation du matériau de ciel | **existe, vert** |
 | Play Mode scène réelle | idem | idem | `FullSceneSmokeTests` sur `ValVert.unity` | **existe** |
-| Play Mode noyau applicatif | idem | idem | `PersistentRootIntegrationTests` (publication/retrait des services), `BootChainTests` (`00_Bootstrap → menu → 02_SeynodRoot + ValVert.unity`, 1 écouteur / 1 caméra, sauvegarde écrite, reprise « Continuer »), `MainMenuTests` (français, focus, navigation clavier/manette, options enregistrées) | **existe, vert** (45 Play Mode au total) |
+| Play Mode noyau applicatif | idem | idem | `PersistentRootIntegrationTests` (publication/retrait des services), `BootChainTests` (`00_Bootstrap → menu → 02_SeynodRoot + ValVert.unity`, 1 écouteur / 1 caméra, sauvegarde écrite, reprise « Continuer »), `MainMenuTests` (français, focus, navigation clavier/manette, options enregistrées) | **existe, vert** (46 Play Mode au total, dont `AnnecyStreamingTests`) |
 | Python / chaîne | `Tools/*/tests/` | — | `test_clean_clone.py`, `test_guid_refs.py`, `test_runtime_foundations.py`, tests `rebuild`, `vegetation` | **existe** |
 | Parcours / intégration | `Tests/Integration/` | — | tranche verticale (§9) ; sauvegarde → rechargement complet | plus tard |
-| Performance | `Tests/Performance/` | — | budgets mesurés (manuel §61) ; le smoke mesure déjà un `Tick` de streaming ≈ 1,6 ms | plus tard |
+| Performance | `Editor/Validation/ValVertBenchmark` | — | parcours fixe, cœur seul / avec commune ; mesures dans `Docs/annecy/benchmark.md` (rendu CPU sur cette machine) | **existe** (budgets de jeu sur GPU : plus tard) |
 
 **Contrôles de non-régression avant toute fusion** :
 
