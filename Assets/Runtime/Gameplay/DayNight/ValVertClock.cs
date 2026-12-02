@@ -74,6 +74,10 @@ public class ValVertClock : MonoBehaviour
     // Play Mode must never write into the project's sky materials (they are tracked assets): drive private runtime copies instead.
     Material origDay, origOvercast, origBlend; bool skyCloned;
     static Material RuntimeCopy(Material m) { if (!m) return null; var c = Instantiate(m); c.name = m.name + " (runtime)"; c.hideFlags = HideFlags.DontSave; return c; }
+    /// <summary>Editor capture tools: drive private copies of the sky materials so night/dusk renders get the animated sky
+    /// without ever writing the tracked sky assets (Play Mode does this automatically).</summary>
+    public void UseRuntimeSkyCopies() { CloneSkyboxes(); Apply(); }
+
     void CloneSkyboxes()
     {
         if (skyCloned) return;
@@ -93,7 +97,7 @@ public class ValVertClock : MonoBehaviour
         if (current && current == daySkybox) RenderSettings.skybox = origDay;
         else if (current && current == overcastSkybox) RenderSettings.skybox = origOvercast;
         else if (current && current == blendSkybox) RenderSettings.skybox = origBlend;
-        if (daySkybox) Destroy(daySkybox); if (overcastSkybox) Destroy(overcastSkybox); if (blendSkybox) Destroy(blendSkybox);
+        foreach (var m in new[] { daySkybox, overcastSkybox, blendSkybox }) if (m) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); }
         daySkybox = origDay; overcastSkybox = origOvercast; blendSkybox = origBlend; skyCloned = false;
     }
 
@@ -198,19 +202,23 @@ public class ValVertClock : MonoBehaviour
         }
         RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, new Color(.6f,.61f,.62f) * Mathf.Lerp(0.15f, 1f, sky), cloudCover * 0.5f * sky);   // overcast: flatter grey skylight
         RenderSettings.fogColor = Color.Lerp(new Color(.03f, .035f, .045f), Color.Lerp(new Color(.72f, .72f, .70f), new Color(.62f, .63f, .64f), cloudCover), Daylight01);
+        // golden hour: low sun (about +12 deg down to civil twilight) warms the sky dome and the haze; fades out under cloud
+        float golden = (SunAltitudeDeg > -3f ? 1f - Mathf.Clamp01(SunAltitudeDeg / 12f) : Mathf.Clamp01((SunAltitudeDeg + 8f) / 5f)) * (1f - 0.8f * cloudCover);
+        Color goldenTint = new Color(1f, .62f, .40f);
+        RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(.80f, .60f, .48f) * Mathf.Max(0.25f, Daylight01), golden * 0.55f);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogDensity = 0.00008f + 0.004f * cloudCover * precip + 0.045f * fogAmount;   // clear alpine air (exp2: Semnoz at 7 km still readable, 25 km horizon hazy) .. valley fog (~100 m visibility)
-        // The sky materials are tracked project assets: only the Play Mode runtime copies are animated (Edit Mode keeps the authored sky,
-        // so opening a scene in a tool or batch run never rewrites sky.mat).
-        if (Application.isPlaying)
+        // The sky materials are tracked project assets: only the runtime copies are animated (Play Mode, or a capture tool that
+        // called UseRuntimeSkyCopies); otherwise Edit Mode keeps the authored sky, so a tool or batch run never rewrites sky.mat.
+        if (skyCloned)
         {
         if (blendSkybox)
         {
             if (RenderSettings.skybox != blendSkybox) RenderSettings.skybox = blendSkybox;
             float ov = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.97f, cloudCover));
             float skyE = Mathf.Lerp(0.03f + 0.05f * MoonIllumination * Mathf.Clamp01(MoonAltitudeDeg / 15f) * (1f - cloudCover), Mathf.Lerp(1f, 0.7f, cloudCover * precip), sky);
-            blendSkybox.SetFloat("_Blend", ov); blendSkybox.SetFloat("_Exposure", skyBaseExposure * skyE);
-            blendSkybox.SetColor("_Tint", Color.Lerp(new Color(.30f, .38f, .62f), skyBaseTint, sky));
+            blendSkybox.SetFloat("_Blend", ov); blendSkybox.SetFloat("_Exposure", skyBaseExposure * skyE * Mathf.Lerp(1f, 0.65f, golden));
+            blendSkybox.SetColor("_Tint", Color.Lerp(Color.Lerp(new Color(.30f, .38f, .62f), skyBaseTint, sky), skyBaseTint * goldenTint, golden * 0.75f));
         }
         else         if (daySkybox && overcastSkybox)
         {
@@ -224,8 +232,8 @@ public class ValVertClock : MonoBehaviour
             if (!expCached) { baseSkyExposure = RenderSettings.skybox.GetFloat("_Exposure"); expCached = true; }
             // HDRI with baked sun: darken to near-black at night so no daytime sun shows
             float skyE = Mathf.Lerp(0.03f + 0.05f * MoonIllumination * Mathf.Clamp01(MoonAltitudeDeg / 15f) * (1f - cloudCover), Mathf.Lerp(1f, 0.55f, cloudCover * precip + 0.3f * cloudCover), sky);
-            RenderSettings.skybox.SetFloat("_Exposure", baseSkyExposure * skyE);
-            if (RenderSettings.skybox.HasProperty("_Tint")) { if (!tintCached) { baseTint = RenderSettings.skybox.GetColor("_Tint"); tintCached = true; } RenderSettings.skybox.SetColor("_Tint", Color.Lerp(new Color(.30f, .38f, .62f), Color.Lerp(baseTint, new Color(.5f, .5f, .5f), cloudCover * 0.8f), sky)); }
+            RenderSettings.skybox.SetFloat("_Exposure", baseSkyExposure * skyE * Mathf.Lerp(1f, 0.65f, golden));
+            if (RenderSettings.skybox.HasProperty("_Tint")) { if (!tintCached) { baseTint = RenderSettings.skybox.GetColor("_Tint"); tintCached = true; } var dayTint = Color.Lerp(baseTint, new Color(.5f, .5f, .5f), cloudCover * 0.8f); RenderSettings.skybox.SetColor("_Tint", Color.Lerp(Color.Lerp(new Color(.30f, .38f, .62f), dayTint, sky), dayTint * goldenTint, golden * 0.75f)); }
         }
         }
         Changed?.Invoke();
