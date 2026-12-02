@@ -33,6 +33,7 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
     ValVertWeather _weather;
     ValVertWorldStreaming _streaming;
     ValVertAnnecyWorld _annecy;
+    ValVertPerfMonitor _perf;
     readonly List<Func<bool>> _unregister = new List<Func<bool>>();
 
     float _lastYearFrac = float.NaN;
@@ -41,6 +42,7 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
     public int OwnedServiceCount => _unregister.Count;
     public ValVertWorldStreaming Streaming => _streaming;
     public ValVertAnnecyWorld Annecy => _annecy;
+    public ValVertPerfMonitor Perf => _perf;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset() { _candidates.Clear(); Primary = null; }
@@ -74,6 +76,9 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
         HookClock();
         if (autoRegisterStreamingRegions && (!config || config.enableRegionActivation)) EnsureStreaming();
         if (config && config.annecy && config.annecy.enabled && ValVertAnnecyWorld.DataAvailable(config.annecy)) EnsureAnnecy();
+        _perf = GetComponent<ValVertPerfMonitor>();
+        if (!_perf) _perf = gameObject.AddComponent<ValVertPerfMonitor>();
+        _perf.enabled = true;
     }
 
     void Shutdown()
@@ -88,6 +93,8 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
         _streaming = null;
         if (_annecy) _annecy.enabled = false;   // releases its tiles; re-enabled on next Startup
         _annecy = null;
+        if (_perf) _perf.enabled = false;       // restores the authored terrain distances
+        _perf = null;
         foreach (var u in _unregister) u();
         _unregister.Clear();
     }
