@@ -1,0 +1,7 @@
+# Tools/annecy (audit + commune pipeline). Free, offline after the first fetch (HTTP cache).
+numpy>=1.26
+shapely>=2.0
+mapbox-earcut>=1.0
+pillow>=10.0
+scipy>=1.11
+pyproj>=3.6        # tests only: cross-checks the built-in Lambert-93 projection
