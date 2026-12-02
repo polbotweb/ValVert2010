@@ -1,0 +1,23 @@
+{
+ "originL93": [
+  940943.837941044,
+  6536905.73323786
+ ],
+ "a": 0.9995597534133527,
+ "b": 0.03936089604169155,
+ "scale": 1.000334434467277,
+ "thetaDeg": 2.255041400158197,
+ "fitResidualMaxM": 0.8697603836799619,
+ "fitResidualMeanM": 0.4368435309790943,
+ "fitHalfExtentM": [
+  900.0,
+  600.0
+ ],
+ "coreOffsetAppliedM": {
+  "dx": 0,
+  "dz": 1,
+  "why": "IGN data is translated by (+dx, +dz) Unity metres from the pure geometric fit so that it matches the validated core as built (best BD TOPO footprint IoU)"
+ },
+ "y0NGF": 450.49,
+ "source": "Tools/annecy/audit_core.py --write-frame"
+}
