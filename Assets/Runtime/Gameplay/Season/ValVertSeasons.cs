@@ -16,6 +16,9 @@ public class ValVertSeasons : MonoBehaviour
     [Serializable] public class Wet { public Material mat; [NonSerialized] public Color c; [NonSerialized] public float s; [NonSerialized] public bool cached; }
 
     public List<Foliage> foliage = new List<Foliage>();
+    // RealisticTrees (European Forests) Leaves_URP.shadergraph reference names for "Leaves Color", "Leave Texture", "Alpha Clip":
+    // the graph has no _BaseColor/_Cutoff, so entries wired with the URP Lit names are remapped (ash/birch/chestnut kept full leaf all winter)
+    public const string EfLeafColor = "Color_118e71b9c10c4eed91eea60a3ba568b1", EfLeafTex = "Texture2D_bfb8accc76d9413bad4df77aa898cfaf", EfLeafClip = "Vector1_7c4b0ab460c949e098609f36717c4248";
     public List<Overlay> overlays = new List<Overlay>();
     public TerrainLayer forestLayer; public Texture forestLitterTex, forestLitterNor, forestBaseTex, forestBaseNor; public Texture[] forestSteps;
     public List<Wet> wetSurfaces = new List<Wet>();
@@ -57,6 +60,7 @@ public class ValVertSeasons : MonoBehaviour
     void Cache()
     {
         if (cached) return; cached = true;
+        foreach (var f in foliage) if (f.mat && !f.mat.HasProperty(f.cutProp) && f.mat.HasProperty(EfLeafClip)) { f.colorProp = EfLeafColor; f.texProp = EfLeafTex; f.cutProp = EfLeafClip; }
         foreach (var f in foliage) if (f.mat) { f.baseCol = f.mat.HasProperty(f.colorProp) ? f.mat.GetColor(f.colorProp) : Color.white; f.baseCut = f.mat.HasProperty(f.cutProp) ? f.mat.GetFloat(f.cutProp) : 0.45f; if (f.hasRest) { f.baseCol = f.restColor; f.baseCut = f.restCut; } f.origTex = f.mat.HasProperty(f.texProp) ? f.mat.GetTexture(f.texProp) : null; }
         foreach (var o in overlays) if (o.mat) { o.o1 = o.mat.GetTexture("_BaseMap"); o.o2 = o.mat.GetTexture("_BumpMap"); }
     }
@@ -80,8 +84,8 @@ public class ValVertSeasons : MonoBehaviour
             Color spring = new Color(1.06f, 1.08f, .80f);   // fresh yellow-green (was bluish)
             float fresh = Mathf.Clamp01(1 - Mathf.Abs(doy - 130) / 30f);          // fresh light green around early May
             var tint = Color.Lerp(Color.white, spring, fresh); if (!f.autumnTex) { var at = Autumn < 0.5f ? Color.Lerp(Color.white, f.autumnTint, Autumn * 2f) : Color.Lerp(f.autumnTint, f.autumnTint2 == Color.white ? f.autumnTint : f.autumnTint2, Autumn * 2f - 1f); tint = new Color(tint.r * at.r, tint.g * at.g, tint.b * at.b, 1f); } f.mat.SetColor(f.colorProp, f.baseCol * tint);   // keep the material's own tint (UNS leaves are white masks tinted by _BaseColor)
-            // canopy thinning via alpha cutoff: 0.45 full .. 0.97 almost bare
-            f.mat.SetFloat(f.cutProp, Mathf.Lerp(0.995f, Mathf.Min(f.baseCut, 0.45f), LeafCover));
+            // canopy thinning via alpha cutoff: 0.45 full .. above 1 bare (leaf masks with binary alpha only vanish past 1)
+            f.mat.SetFloat(f.cutProp, Mathf.Lerp(1.01f, Mathf.Min(f.baseCut, 0.45f), LeafCover));
         }
         bool lit = Litter > 0.5f; bool snowy = snowCover > 0.05f;
         if (!snowy) foreach (var o in overlays)
