@@ -49,5 +49,6 @@ MonoBehaviour:
     unloadRadius: 1500
   streamLoadRadius: 380
   streamUnloadRadius: 460
+  annecy: {fileID: 11400000, guid: 4a60025cb1a9481c69a772a306bd57b0, type: 2}
   grassPackAssetStoreId: '138810'
   grassPackStatus: integrated_private_thirdparty

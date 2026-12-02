@@ -34,6 +34,9 @@ public class ValVertWorldConfig : ScriptableObject
     public float streamLoadRadius = 380f;
     public float streamUnloadRadius = 460f;
 
+    [Header("Commune-wide Annecy layer (Tools/annecy -> StreamingAssets/Annecy)")]
+    public ValVertAnnecySettings annecy;
+
     [Header("Vegetation pack provenance (documentary for tools)")]
     public string grassPackAssetStoreId = "138810";
     public string grassPackStatus = "integrated_private_thirdparty";
@@ -51,6 +54,12 @@ public class ValVertWorldConfig : ScriptableObject
             if (float.IsNaN(r.loadRadius) || float.IsNaN(r.unloadRadius) || r.loadRadius < 0) e.Add(r.id + ": invalid radii");
             else if (r.policy == ValVertWorldStreaming.Policy.DistanceActivated && r.unloadRadius < r.loadRadius + minHysteresis)
                 e.Add($"{r.id}: unloadRadius {r.unloadRadius} < loadRadius {r.loadRadius} + hysteresis {minHysteresis}");
+        }
+        if (annecy)
+        {
+            if (!(annecy.lod0Radius < annecy.lod1Radius && annecy.lod1Radius < annecy.lod2Radius)) e.Add("annecy: LOD radii must increase");
+            if (annecy.buildBudgetMs <= 0 || annecy.maxConcurrentReads < 1) e.Add("annecy: invalid budgets");
+            if (!annecy.terrain || annecy.walls == null || annecy.walls.Length < 4 || annecy.roofs == null || annecy.roofs.Length < 3) e.Add("annecy: materials unset");
         }
         return e;
     }

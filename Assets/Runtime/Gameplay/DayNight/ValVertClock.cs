@@ -199,7 +199,7 @@ public class ValVertClock : MonoBehaviour
         RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, new Color(.6f,.61f,.62f) * Mathf.Lerp(0.15f, 1f, sky), cloudCover * 0.5f * sky);   // overcast: flatter grey skylight
         RenderSettings.fogColor = Color.Lerp(new Color(.03f, .035f, .045f), Color.Lerp(new Color(.72f, .72f, .70f), new Color(.62f, .63f, .64f), cloudCover), Daylight01);
         RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.0008f + 0.004f * cloudCover * precip + 0.045f * fogAmount;   // light haze .. valley fog (~100 m visibility)
+        RenderSettings.fogDensity = 0.00008f + 0.004f * cloudCover * precip + 0.045f * fogAmount;   // clear alpine air (exp2: Semnoz at 7 km still readable, 25 km horizon hazy) .. valley fog (~100 m visibility)
         // The sky materials are tracked project assets: only the Play Mode runtime copies are animated (Edit Mode keeps the authored sky,
         // so opening a scene in a tool or batch run never rewrites sky.mat).
         if (Application.isPlaying)

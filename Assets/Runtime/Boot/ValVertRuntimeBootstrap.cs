@@ -12,7 +12,9 @@ using UnityEngine;
 ///    them as services (owner-safe: it only ever unregisters what it registered itself);
 ///  * forwards clock/season/weather changes onto ValVertEventBus (consumers: ValVertStreetLights,
 ///    ValVertGrassSeasonal, QA smoke);
-///  * creates/configures ValVertWorldStreaming (region activation) from ValVertWorldConfig.
+///  * creates/configures ValVertWorldStreaming (region activation) from ValVertWorldConfig;
+///  * creates the commune-wide Annecy layer (ValVertAnnecyWorld) when ValVertWorldConfig.annecy is enabled and its
+///    baked data exists under StreamingAssets (Tools/annecy).
 /// It NEVER clears the bus or the service registry globally (that is ResetForDomain, domain/test only).
 /// </summary>
 [DefaultExecutionOrder(-1000)]
@@ -30,6 +32,7 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
     ValVertSeasons _seasons;
     ValVertWeather _weather;
     ValVertWorldStreaming _streaming;
+    ValVertAnnecyWorld _annecy;
     readonly List<Func<bool>> _unregister = new List<Func<bool>>();
 
     float _lastYearFrac = float.NaN;
@@ -37,6 +40,7 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
 
     public int OwnedServiceCount => _unregister.Count;
     public ValVertWorldStreaming Streaming => _streaming;
+    public ValVertAnnecyWorld Annecy => _annecy;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void DomainReset() { _candidates.Clear(); Primary = null; }
@@ -69,6 +73,7 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
         Own(_clock); Own(_seasons); Own(_weather); Own(this);
         HookClock();
         if (autoRegisterStreamingRegions && (!config || config.enableRegionActivation)) EnsureStreaming();
+        if (config && config.annecy && config.annecy.enabled && ValVertAnnecyWorld.DataAvailable(config.annecy)) EnsureAnnecy();
     }
 
     void Shutdown()
@@ -81,6 +86,8 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
             _streaming.enabled = false;
         }
         _streaming = null;
+        if (_annecy) _annecy.enabled = false;   // releases its tiles; re-enabled on next Startup
+        _annecy = null;
         foreach (var u in _unregister) u();
         _unregister.Clear();
     }
@@ -140,6 +147,15 @@ public class ValVertRuntimeBootstrap : MonoBehaviour
             _lastCloud = cloud; _lastFog = fog; _lastPrecip = precip; _lastSnow = snow;
             ValVertEventBus.Publish(new ValVertWeatherChanged(cloud, fog, precip, snow));
         }
+    }
+
+    void EnsureAnnecy()
+    {
+        _annecy = GetComponent<ValVertAnnecyWorld>();
+        if (!_annecy) { _annecy = gameObject.AddComponent<ValVertAnnecyWorld>(); _annecy.enabled = false; }
+        _annecy.settings = config.annecy;
+        if (!_annecy.viewer) { var fps = FindFirstObjectByType<SimpleFPS>(); if (fps) _annecy.viewer = fps.transform; }
+        _annecy.enabled = true;
     }
 
     void EnsureStreaming()
