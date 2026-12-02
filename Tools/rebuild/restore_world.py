@@ -2,7 +2,7 @@
 """Fresh clone -> the same world.  One documented command, every step gated.
 
   python3 Tools/rebuild/restore_world.py --packages-dir <dir with the vendor .unitypackage files> --unity <Unity executable>
-        [--grass-pack <path to 'Grass Flowers Pack Free.unitypackage'>] [--check-only]
+        [--grass-pack <path to 'Grass Flowers Pack Free.unitypackage'>] [--check-only] [--annecy]
 
 Steps (see Docs/clean-clone.md):
   1  python environment preflight + `rebuild.py rebuild-proven --apply`   (byte-proven textures: parking, signs, asphalt)
@@ -11,6 +11,8 @@ Steps (see Docs/clean-clone.md):
   3  vegetation preflight (pack card GUIDs == config)
   4  Unity: ValVertGeneratedAssets.RegenerateAll  (vendor prefabs + field grass), then pins the GUIDs the scene references
   5  gate: clean_clone_audit.py on the resulting tree must report AUDIT_OK (only the frozen-exception car materials remain)
+  6  (optional, --annecy, needs the network once) commune layer: Tools/annecy/fetch_annecy.py, ValVertWorldAudit.Export, bake_annecy.py
+       -> Assets/StreamingAssets/Annecy (gitignored, ~365 MB; IGN Etalab 2.0 + OSM ODbL). Without it the game runs core-only.
 Exit 0 only if every step and the final audit pass. Large LFS assets (meshes/terrain) come with `git lfs pull`, not from here.
 """
 from __future__ import annotations
@@ -76,6 +78,7 @@ def main() -> int:
     ap.add_argument("--unity", default=os.environ.get("UNITY_PATH"))
     ap.add_argument("--check-only", action="store_true", help="only run the final audit")
     ap.add_argument("--log-dir", type=Path, default=Path("/tmp/vv_restore"))
+    ap.add_argument("--annecy", action="store_true", help="also fetch + bake the commune-wide Annecy layer (network, ~10 min first time)")
     a = ap.parse_args()
     a.log_dir.mkdir(parents=True, exist_ok=True)
 
@@ -114,7 +117,16 @@ def main() -> int:
 
     step("5/5 audit gate")
     r = run([sys.executable, "Tools/architecture/clean_clone_audit.py", "--tree", ROOT])
-    return 0 if r.returncode == 0 else 50
+    if r.returncode != 0: return 50
+
+    if a.annecy and not a.check_only:
+        step("6 commune layer (Annecy): fetch + bake")
+        if run([sys.executable, "Tools/annecy/fetch_annecy.py"]).returncode != 0: return 60
+        if a.unity:   # core heights + core buildings: seam blending and no duplicate at the core edge
+            r = run([a.unity, "-batchmode", "-nographics", "-quit", "-projectPath", ROOT, "-executeMethod", "ValVertWorldAudit.Export", "-logFile", a.log_dir / "audit_export.log"])
+            if r.returncode != 0: return 62
+        if run([sys.executable, "Tools/annecy/bake_annecy.py"]).returncode != 0: return 61
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

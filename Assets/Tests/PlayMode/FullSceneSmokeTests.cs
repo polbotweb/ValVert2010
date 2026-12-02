@@ -96,7 +96,8 @@ public class FullSceneSmokeTests
             Assert.AreEqual(fRends.Length, flowerRegions, "every flower chunk is a streaming region");
             var seasonal = boot.GetComponent<ValVertFieldSeasonal>(); Assert.IsNotNull(seasonal, "seasonal consumer wired on the host");
             Assert.Greater(seasonal.BoundRendererCount, 900, "grass + flowers bound");
-            Assert.AreEqual(1, ValVertEventBus.ListenerCount<ValVertSeasonChanged>() - 1, "consumer is the bus subscriber (+1 = this test's counter)");
+            int annecy = boot.Annecy && boot.Annecy.enabled ? 1 : 0;   // the commune layer also follows seasons when its baked data exists
+            Assert.AreEqual(1 + annecy, ValVertEventBus.ListenerCount<ValVertSeasonChanged>() - 1, "consumer (+ commune layer) are the bus subscribers (+1 = this test's counter)");
             var fMat = new List<Material>(fMats)[0];
             clock.Set(6, 21, 12f); yield return null; yield return null;
             float aSummer = fMat.GetColor("_BaseColor").a; Color gSummer = grassRoot.GetComponentInChildren<MeshRenderer>(true).sharedMaterials[0].GetColor("_BaseColor");

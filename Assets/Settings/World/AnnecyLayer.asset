@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73b16e176ac00d5e49dfac19b127963e, type: 3}
+  m_Name: AnnecyLayer
+  m_EditorClassIdentifier: ValVert.Runtime::ValVertAnnecySettings
+  enabled: 1
+  dataFolder: Annecy
+  lod0Radius: 650
+  lod1Radius: 1800
+  lod2Radius: 16000
+  hysteresis: 60
+  treeDistance: 450
+  labelDistance: 220
+  colliderRadius: 260
+  buildBudgetMs: 4
+  maxConcurrentReads: 4
+  updateInterval: 0.25
+  terrain: {fileID: 2100000, guid: f690f5185aa4870f6a7c1e02a41b1f35, type: 2}
+  walls:
+  - {fileID: 2100000, guid: 276cd70b4e2083e42821cb9ff3eabb3a, type: 2}
+  - {fileID: 2100000, guid: 288a211ed929a338699cda6d0050eccc, type: 2}
+  - {fileID: 2100000, guid: 49df9d11321dc4a42b929c3ed1c1620f, type: 2}
+  - {fileID: 2100000, guid: c0792b6b264b87da48a275e53044cbff, type: 2}
+  roofs:
+  - {fileID: 2100000, guid: 4d31bb511a571ec21ac0aa87ec6adf27, type: 2}
+  - {fileID: 2100000, guid: 3e91aecab366cdb50bd7862d3c918cd2, type: 2}
+  - {fileID: 2100000, guid: d53b537b26ba423da9ee06bebecbc5e6, type: 2}
+  roads:
+  - {fileID: 2100000, guid: 489c4cd7c766fb39babcbc0f2f775f9b, type: 2}
+  - {fileID: 2100000, guid: 0d044860e85defcb1a6a505a10d5d156, type: 2}
+  water: {fileID: 2100000, guid: 070cc8d7618d4ab26a6af1d44a84fc14, type: 2}
+  treeCrown: {fileID: 2100000, guid: 5855aab7dd19fe7fdb4d128c0b59289e, type: 2}
+  treeConifer: {fileID: 2100000, guid: d154eedc345147e6ab6d804993c16f97, type: 2}
+  treeTrunk: {fileID: 2100000, guid: cbdf7b10863717392a3850394e581138, type: 2}
+  signPlate: {fileID: 2100000, guid: 3bea46c1f5661eed29967ba5f3d64155, type: 2}
+  labelFont: {fileID: 0}
